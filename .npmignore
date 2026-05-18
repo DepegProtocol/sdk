@@ -1,0 +1,7 @@
+# npm uses the `files` field in package.json as an allow-list. This file is
+# just a safety belt in case anything is added to the package root that
+# shouldn't end up in the tarball.
+node_modules/
+scripts/
+*.log
+.DS_Store

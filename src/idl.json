@@ -1,0 +1,3804 @@
+{
+  "address": "Be3rdwxjwhoYFvRwm7j8jGKPctgHz2btsuoQSqWvvJzj",
+  "metadata": {
+    "name": "depeg",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "DEPEG protocol IDL."
+  },
+  "instructions": [
+    {
+      "name": "buy_booster",
+      "docs": [
+        "User pays SOL (per `BOOSTER_TIERS[tier]`) into the per-coin BuybackVault",
+        "PDA, activating a 7-day reward multiplier on ALL their stake positions",
+        "in this coin's pool. Re-buying replaces the prior boost (loses unused",
+        "time). Bot off-chain swaps the SOL → coin → burn (see",
+        "`record_buyback_and_burn`), which is what creates the buy volume on",
+        "pump.fun and the deflationary supply pressure on the coin.",
+        "",
+        "`remaining_accounts` MUST contain the user's StakePosition accounts in",
+        "this pool, count == `user_pool_state.position_count`. They get settled",
+        "at the OLD boost (paying out earned-at-old-rate rewards) and their",
+        "`reward_debt` snapshots refresh to the NEW boost."
+      ],
+      "discriminator": [
+        48,
+        193,
+        25,
+        155,
+        197,
+        57,
+        148,
+        88
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "coin_mint"
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "scoin_mint"
+        },
+        {
+          "name": "staking_pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  105,
+                  110,
+                  103,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "staking_vault",
+          "writable": true
+        },
+        {
+          "name": "user_scoin_ata",
+          "docs": [
+            "User's scoin ATA — receives any pending rewards settled at the OLD boost",
+            "during the buy. `init_if_needed` covers users buying their first booster",
+            "before ever claiming (still rare; user must already have positions to buy)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "user"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "buyback_vault",
+          "docs": [
+            "Per-coin SOL accumulator. System-owned PDA; auto-creates on first",
+            "deposit. Drained later by `admin_withdraw_buyback_sol`."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  117,
+                  121,
+                  98,
+                  97,
+                  99,
+                  107,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "user_pool_state",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  115,
+                  116,
+                  97,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "scoin_token_program"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "tier",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "claim_rewards",
+      "docs": [
+        "Claim accumulated rewards without touching principal. Position remains",
+        "locked. Booster (if any) is applied to the effective stake during settle."
+      ],
+      "discriminator": [
+        4,
+        144,
+        132,
+        71,
+        116,
+        23,
+        151,
+        80
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "coin_mint"
+        },
+        {
+          "name": "scoin_mint"
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "staking_pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  105,
+                  110,
+                  103,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "staking_vault",
+          "writable": true
+        },
+        {
+          "name": "owner_scoin_ata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "position",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              },
+              {
+                "kind": "account",
+                "path": "position.position_id",
+                "account": "StakePosition"
+              }
+            ]
+          }
+        },
+        {
+          "name": "user_pool_state",
+          "docs": [
+            "Carries the user's active booster (if any) to the settle helper."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  115,
+                  116,
+                  97,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "scoin_token_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "collect_amm_creator_fees",
+      "discriminator": [
+        101,
+        190,
+        114,
+        0,
+        168,
+        230,
+        2,
+        14
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "coin_mint"
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pump_creator",
+          "docs": [
+            "Same pump_creator PDA as the bonding-curve flow. This ix unwraps AMM",
+            "fees into it, then drains it via the same 5-way split."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  117,
+                  109,
+                  112,
+                  95,
+                  99,
+                  114,
+                  101,
+                  97,
+                  116,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "creator",
+          "docs": [
+            "Config.creator wallet — receives `creator_bps` SOL."
+          ],
+          "writable": true
+        },
+        {
+          "name": "treasury",
+          "docs": [
+            "Treasury PDA — receives `treasury_bps` SOL."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  101,
+                  97,
+                  115,
+                  117,
+                  114,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "wsol_mint",
+          "docs": [
+            "Wrapped-SOL mint (NATIVE_MINT). Pinned to prevent caller from",
+            "passing a different mint and routing fees somewhere unexpected."
+          ],
+          "address": "So11111111111111111111111111111111111111112"
+        },
+        {
+          "name": "pump_creator_wsol_ata",
+          "docs": [
+            "Scratch ATA: WSOL owned by pump_creator. Lifecycle per cycle:",
+            "1. init_if_needed creates it (admin pays rent ~890 880 lamports)",
+            "2. pump-amm CPI fills it with WSOL fees",
+            "3. close_account unwraps & sends all lamports to pump_creator",
+            "4. ATA is now closed; next cycle re-creates",
+            "We close & re-create rather than reuse because there's no on-chain",
+            "way to extract just-the-wrapped-portion from a long-lived WSOL ATA."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "pump_creator"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "wsol_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "coin_creator_vault_authority",
+          "docs": [
+            "pump-amm's coin_creator_vault_authority PDA — derived from pump_creator.",
+            "Validated by deriving with seeds::program = PUMP_AMM_PROGRAM."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  114,
+                  101,
+                  97,
+                  116,
+                  111,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pump_creator"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "pump_amm_program"
+            }
+          }
+        },
+        {
+          "name": "coin_creator_vault_ata",
+          "docs": [
+            "pump-amm's coin_creator_vault_ata — source of fees. The IDL declares",
+            "it as ATA(coin_creator_vault_authority, wsol_mint, token_program), but",
+            "pump-amm validates internally so we don't re-derive here."
+          ],
+          "writable": true
+        },
+        {
+          "name": "pump_amm_event_authority",
+          "docs": [
+            "pump-amm event authority PDA."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  95,
+                  95,
+                  101,
+                  118,
+                  101,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "pump_amm_program"
+            }
+          }
+        },
+        {
+          "name": "pump_amm_program",
+          "address": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "collect_and_distribute_creator_fees",
+      "discriminator": [
+        223,
+        110,
+        180,
+        101,
+        153,
+        114,
+        35,
+        220
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "coin_mint"
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pump_creator",
+          "docs": [
+            "pump.fun pool's per-coin creator PDA (system-owned, lazy-init by pump.fun)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  117,
+                  109,
+                  112,
+                  95,
+                  99,
+                  114,
+                  101,
+                  97,
+                  116,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "creator_vault",
+          "docs": [
+            "pump.fun's creator-vault PDA (under pump.fun program)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  114,
+                  101,
+                  97,
+                  116,
+                  111,
+                  114,
+                  45,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pump_creator"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "pump_program"
+            }
+          }
+        },
+        {
+          "name": "creator",
+          "docs": [
+            "Config.creator wallet — receives `creator_bps` SOL."
+          ],
+          "writable": true
+        },
+        {
+          "name": "treasury",
+          "docs": [
+            "Treasury PDA — receives `treasury_bps` SOL."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  101,
+                  97,
+                  115,
+                  117,
+                  114,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "pump_event_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  95,
+                  95,
+                  101,
+                  118,
+                  101,
+                  110,
+                  116,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "pump_program"
+            }
+          }
+        },
+        {
+          "name": "pump_program",
+          "address": "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "deactivate_expired_boost",
+      "docs": [
+        "Bot keeper: settle all of a user's positions in this pool at their",
+        "boosted effective (pays out earned-at-boost rewards), then drop them",
+        "back to base effective. Decrements `total_effective_stake` by the",
+        "boost portion. Must run BEFORE the next `inject_yield` to keep the",
+        "accumulator math fair to other stakers."
+      ],
+      "discriminator": [
+        29,
+        68,
+        197,
+        100,
+        62,
+        113,
+        109,
+        145
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Bot keeper."
+          ],
+          "writable": true,
+          "signer": true,
+          "address": "6DVXdb2KGTSERvLaJ732tEaGjp7H32k4tYYH6zd6ECuN"
+        },
+        {
+          "name": "owner",
+          "docs": [
+            "Position owner — receives any pending scoin rewards. Pinned via",
+            "user_pool_state.owner."
+          ],
+          "writable": true
+        },
+        {
+          "name": "coin_mint"
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "scoin_mint"
+        },
+        {
+          "name": "staking_pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  105,
+                  110,
+                  103,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "staking_vault",
+          "writable": true
+        },
+        {
+          "name": "owner_scoin_ata",
+          "docs": [
+            "init_if_needed in case owner closed their scoin ATA between bought-boost",
+            "and expiry. Admin pays the rent in that rare case."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "user_pool_state",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  115,
+                  116,
+                  97,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user_pool_state.owner",
+                "account": "UserPoolState"
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "scoin_token_program"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "initialize_user_pool",
+      "docs": [
+        "Create a non-platform (user / third-party deployer) pool.",
+        "`platform_bps` and `treasury_bps` are forced to 5% each by the program.",
+        "Caller specifies `vault_bps` and `staking_bps`; `creator_bps` is the",
+        "remainder. Both `vault_bps` and `staking_bps` have a 5% floor."
+      ],
+      "discriminator": [
+        204,
+        24,
+        11,
+        140,
+        214,
+        62,
+        238,
+        241
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Platform admin must co-sign."
+          ],
+          "signer": true,
+          "address": "6DVXdb2KGTSERvLaJ732tEaGjp7H32k4tYYH6zd6ECuN"
+        },
+        {
+          "name": "creator",
+          "docs": [
+            "Deployer signs, becomes Config.creator, pays rent + seed."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "coin_mint"
+        },
+        {
+          "name": "global_state",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  108,
+                  111,
+                  98,
+                  97,
+                  108
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "scoin_mint",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  99,
+                  111,
+                  105,
+                  110,
+                  95,
+                  109,
+                  105,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "config"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "scoin_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "config"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "creator_usdc_ata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "creator"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "metadata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  116,
+                  97,
+                  100,
+                  97,
+                  116,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "metadata_program"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_mint"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "metadata_program"
+            }
+          }
+        },
+        {
+          "name": "staking_pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  105,
+                  110,
+                  103,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "staking_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  105,
+                  110,
+                  103,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_token_program"
+        },
+        {
+          "name": "scoin_token_program"
+        },
+        {
+          "name": "metadata_program",
+          "address": "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "rent",
+          "address": "SysvarRent111111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "scoin_name",
+          "type": "string"
+        },
+        {
+          "name": "scoin_symbol",
+          "type": "string"
+        },
+        {
+          "name": "scoin_uri",
+          "type": "string"
+        },
+        {
+          "name": "seed_amount",
+          "type": "u64"
+        },
+        {
+          "name": "vault_bps",
+          "type": "u16"
+        },
+        {
+          "name": "staking_bps",
+          "type": "u16"
+        }
+      ]
+    },
+    {
+      "name": "inject_yield",
+      "discriminator": [
+        44,
+        53,
+        228,
+        21,
+        179,
+        167,
+        196,
+        63
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "coin_mint"
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "scoin_mint",
+          "writable": true
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "scoin_vault",
+          "writable": true
+        },
+        {
+          "name": "staking_pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  105,
+                  110,
+                  103,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "staking_vault",
+          "writable": true
+        },
+        {
+          "name": "admin_usdc_ata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "admin"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "usdc_token_program"
+        },
+        {
+          "name": "scoin_token_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "usdc_to_vault",
+          "type": "u64"
+        },
+        {
+          "name": "usdc_to_staking",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "record_buyback_and_burn",
+      "docs": [
+        "Burn pump.fun coin from admin's coin ATA, audit-log the buyback.",
+        "Called after the bot's off-chain Jupiter / pump.fun-bonding-curve swap",
+        "has parked `coin_amount` of coin in admin's ATA."
+      ],
+      "discriminator": [
+        70,
+        82,
+        110,
+        170,
+        62,
+        133,
+        198,
+        219
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "address": "6DVXdb2KGTSERvLaJ732tEaGjp7H32k4tYYH6zd6ECuN"
+        },
+        {
+          "name": "coin_mint",
+          "docs": [
+            "pump.fun coin mint — admin holds the pre-bought balance to burn."
+          ],
+          "writable": true
+        },
+        {
+          "name": "admin_coin_ata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "admin"
+              },
+              {
+                "kind": "account",
+                "path": "coin_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "coin_token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "sol_spent",
+          "type": "u64"
+        },
+        {
+          "name": "coin_amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "seed_platform_from_treasury",
+      "docs": [
+        "Atomically drain `amount` USDC from the Treasury USDC ATA into the",
+        "platform pool, minting matching scoin to scoin_vault to keep the",
+        "invariant `usdc_vault == scoin_supply`.",
+        "",
+        "Used by the bot to auto-seed the platform pool with pre-launch 5% USDC",
+        "that accumulated while no platform pool was designated."
+      ],
+      "discriminator": [
+        149,
+        189,
+        182,
+        23,
+        92,
+        61,
+        13,
+        224
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "coin_mint"
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "treasury",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  101,
+                  97,
+                  115,
+                  117,
+                  114,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "scoin_mint",
+          "writable": true
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "scoin_vault",
+          "writable": true
+        },
+        {
+          "name": "treasury_usdc_ata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "treasury"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "usdc_token_program"
+        },
+        {
+          "name": "scoin_token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "stake",
+      "docs": [
+        "Stake `amount` of scoin for `lock_period`. Creates a new StakePosition",
+        "PDA keyed by (owner, coin_mint, position_id). User picks `position_id`",
+        "(e.g. counter or timestamp) — Anchor's `init` will fail on collision."
+      ],
+      "discriminator": [
+        206,
+        176,
+        202,
+        18,
+        200,
+        209,
+        179,
+        108
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "coin_mint"
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "scoin_mint"
+        },
+        {
+          "name": "staking_pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  105,
+                  110,
+                  103,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "staking_vault",
+          "writable": true
+        },
+        {
+          "name": "owner_scoin_ata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "position",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              },
+              {
+                "kind": "arg",
+                "path": "position_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "user_pool_state",
+          "docs": [
+            "Per (user, coin) bookkeeping: position count + booster state. Created",
+            "on first stake; reused thereafter."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  115,
+                  116,
+                  97,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "scoin_token_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "position_id",
+          "type": "u64"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        },
+        {
+          "name": "lock_period",
+          "type": {
+            "defined": {
+              "name": "LockPeriod"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "swap_scoin_to_usdc",
+      "discriminator": [
+        198,
+        171,
+        93,
+        204,
+        12,
+        66,
+        63,
+        148
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "coin_mint"
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "scoin_mint",
+          "docs": [
+            "`mut` because `burn` decrements `Mint.supply`."
+          ],
+          "writable": true
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "user_usdc_ata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "user"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "user_scoin_ata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "user"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "usdc_token_program"
+        },
+        {
+          "name": "scoin_token_program"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "swap_usdc_to_scoin",
+      "discriminator": [
+        252,
+        72,
+        82,
+        254,
+        39,
+        217,
+        159,
+        159
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "coin_mint"
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "scoin_mint",
+          "writable": true
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "user_usdc_ata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "user"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "user_scoin_ata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "user"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "usdc_token_program"
+        },
+        {
+          "name": "scoin_token_program"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "sweep_pump_creator",
+      "discriminator": [
+        55,
+        69,
+        176,
+        19,
+        11,
+        89,
+        84,
+        180
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "coin_mint"
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pump_creator",
+          "docs": [
+            "scape's per-coin pump_creator PDA — the recipient of routed creator",
+            "fees per the on-chain pump-fees sharing_config. We sweep this",
+            "account's lamports and split 5 ways."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  117,
+                  109,
+                  112,
+                  95,
+                  99,
+                  114,
+                  101,
+                  97,
+                  116,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "creator",
+          "docs": [
+            "Config.creator wallet — receives `creator_bps` SOL."
+          ],
+          "writable": true
+        },
+        {
+          "name": "treasury",
+          "docs": [
+            "Treasury PDA — receives `treasury_bps` SOL."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  101,
+                  97,
+                  115,
+                  117,
+                  114,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "unstake",
+      "docs": [
+        "Withdraw principal + claim pending rewards. Lock must have expired.",
+        "Position account is closed; rent refunded to owner."
+      ],
+      "discriminator": [
+        90,
+        95,
+        107,
+        42,
+        205,
+        124,
+        50,
+        225
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "coin_mint"
+        },
+        {
+          "name": "scoin_mint"
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "staking_pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  105,
+                  110,
+                  103,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "staking_vault",
+          "writable": true
+        },
+        {
+          "name": "owner_scoin_ata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_token_program"
+              },
+              {
+                "kind": "account",
+                "path": "scoin_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "position",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              },
+              {
+                "kind": "account",
+                "path": "position.position_id",
+                "account": "StakePosition"
+              }
+            ]
+          }
+        },
+        {
+          "name": "user_pool_state",
+          "docs": [
+            "`mut` because position_count decrements on unstake. Carries booster too."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  115,
+                  116,
+                  97,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "coin_mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "scoin_token_program"
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "StakePosition",
+      "discriminator": [
+        78,
+        165,
+        30,
+        111,
+        171,
+        125,
+        11,
+        220
+      ]
+    },
+    {
+      "name": "StakingPool",
+      "discriminator": [
+        203,
+        19,
+        214,
+        220,
+        220,
+        154,
+        24,
+        102
+      ]
+    },
+    {
+      "name": "UserPoolState",
+      "discriminator": [
+        58,
+        83,
+        244,
+        124,
+        126,
+        185,
+        129,
+        250
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "AmmCreatorFeesCollected",
+      "discriminator": [
+        18,
+        138,
+        164,
+        204,
+        64,
+        108,
+        46,
+        23
+      ]
+    },
+    {
+      "name": "BoosterDeactivated",
+      "discriminator": [
+        172,
+        50,
+        50,
+        54,
+        57,
+        201,
+        55,
+        101
+      ]
+    },
+    {
+      "name": "BoosterPurchased",
+      "discriminator": [
+        231,
+        41,
+        230,
+        179,
+        56,
+        250,
+        40,
+        31
+      ]
+    },
+    {
+      "name": "BuybackBurned",
+      "discriminator": [
+        186,
+        84,
+        241,
+        202,
+        152,
+        185,
+        0,
+        115
+      ]
+    },
+    {
+      "name": "BuybackInitiated",
+      "discriminator": [
+        250,
+        42,
+        208,
+        33,
+        124,
+        0,
+        233,
+        102
+      ]
+    },
+    {
+      "name": "CreatorFeesCollected",
+      "discriminator": [
+        117,
+        190,
+        177,
+        156,
+        222,
+        94,
+        28,
+        227
+      ]
+    },
+    {
+      "name": "RewardsClaimed",
+      "discriminator": [
+        75,
+        98,
+        88,
+        18,
+        219,
+        112,
+        88,
+        121
+      ]
+    },
+    {
+      "name": "Staked",
+      "discriminator": [
+        11,
+        146,
+        45,
+        205,
+        230,
+        58,
+        213,
+        240
+      ]
+    },
+    {
+      "name": "Unstaked",
+      "discriminator": [
+        27,
+        179,
+        156,
+        215,
+        47,
+        71,
+        195,
+        7
+      ]
+    },
+    {
+      "name": "YieldInjected",
+      "discriminator": [
+        28,
+        33,
+        76,
+        165,
+        137,
+        207,
+        79,
+        58
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "AmmCreatorFeesCollected",
+      "docs": [
+        "Emitted by collect_amm_creator_fees. `wsol_lamports` is the WSOL drained",
+        "from the AMM vault this cycle; `total_lamports` is the post-unwrap +",
+        "rent-credit amount that was distributed (may exceed wsol_lamports by the",
+        "rent-exempt minimum on the first call after the ATA was closed)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "wsol_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "total_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "creator_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "treasury_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "admin_lamports",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BoosterDeactivated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "settled_at_boost_bps",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BoosterPurchased",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "boost_bps",
+            "type": "u16"
+          },
+          {
+            "name": "sol_paid",
+            "type": "u64"
+          },
+          {
+            "name": "expires_at",
+            "type": "i64"
+          },
+          {
+            "name": "replaced_previous",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BuybackBurned",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "sol_spent",
+            "type": "u64"
+          },
+          {
+            "name": "coin_burned",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BuybackInitiated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "sol_withdrawn",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Config",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "scoin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "scoin_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "is_platform_pool",
+            "type": "bool"
+          },
+          {
+            "name": "creator_bps",
+            "type": "u16"
+          },
+          {
+            "name": "vault_bps",
+            "type": "u16"
+          },
+          {
+            "name": "platform_bps",
+            "type": "u16"
+          },
+          {
+            "name": "treasury_bps",
+            "type": "u16"
+          },
+          {
+            "name": "staking_bps",
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CreatorFeesCollected",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "total_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "creator_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "treasury_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "admin_lamports",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LockPeriod",
+      "docs": [
+        "Discrete lock terms. Each maps to a duration (seconds) and a boost factor.",
+        "Boost formula: `boost_bps = round(days^1.5 * 10_000)`.",
+        "Effective stake = amount × boost_bps / 10_000."
+      ],
+      "repr": {
+        "kind": "rust"
+      },
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "OneDay"
+          },
+          {
+            "name": "ThreeDays"
+          },
+          {
+            "name": "OneWeek"
+          },
+          {
+            "name": "TwoWeeks"
+          },
+          {
+            "name": "OneMonth"
+          },
+          {
+            "name": "ThreeMonths"
+          },
+          {
+            "name": "SixMonths"
+          },
+          {
+            "name": "OneYear"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RewardsClaimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "position_id",
+            "type": "u64"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StakePosition",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "position_id",
+            "type": "u64"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "lock_period",
+            "type": {
+              "defined": {
+                "name": "LockPeriod"
+              }
+            }
+          },
+          {
+            "name": "effective_stake",
+            "type": "u128"
+          },
+          {
+            "name": "locked_until",
+            "type": "i64"
+          },
+          {
+            "name": "reward_debt",
+            "type": "u128"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Staked",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "position_id",
+            "type": "u64"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "effective_stake",
+            "type": "u128"
+          },
+          {
+            "name": "lock_period",
+            "type": {
+              "defined": {
+                "name": "LockPeriod"
+              }
+            }
+          },
+          {
+            "name": "locked_until",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StakingPool",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "scoin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "staking_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "total_staked_amount",
+            "type": "u64"
+          },
+          {
+            "name": "total_effective_stake",
+            "type": "u128"
+          },
+          {
+            "name": "acc_rewards_per_stake",
+            "type": "u128"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Unstaked",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "position_id",
+            "type": "u64"
+          },
+          {
+            "name": "principal",
+            "type": "u64"
+          },
+          {
+            "name": "rewards",
+            "type": "u64"
+          },
+          {
+            "name": "forced",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "UserPoolState",
+      "docs": [
+        "Per (user, coin) state account holding:",
+        "- the count of active stake positions (capped at MAX_POSITIONS_PER_USER_PER_COIN)",
+        "- any active booster's tier and expiry",
+        "",
+        "Created `init_if_needed` on first `stake` call. Exists for the lifetime of",
+        "any stake activity by this user in this pool.",
+        "",
+        "`boost_bps == 0` means no booster active. Otherwise it's a tier from",
+        "BOOSTER_TIERS (12500..30000). The booster boosts ALL of this user's stake",
+        "positions in this coin's pool by `boost_bps / 10_000`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "position_count",
+            "type": "u8"
+          },
+          {
+            "name": "boost_bps",
+            "type": "u16"
+          },
+          {
+            "name": "boost_expires_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "YieldInjected",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "coin_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "staking_usdc",
+            "type": "u64"
+          },
+          {
+            "name": "acc_rewards_per_stake_after",
+            "type": "u128"
+          }
+        ]
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "Paused",
+      "msg": "Program is paused"
+    },
+    {
+      "code": 6001,
+      "name": "ZeroAmount",
+      "msg": "Amount must be greater than zero"
+    },
+    {
+      "code": 6002,
+      "name": "InsufficientVaultBalance",
+      "msg": "USDC vault has insufficient balance for this redemption"
+    },
+    {
+      "code": 6003,
+      "name": "SeedBelowMinimum",
+      "msg": "Seed amount is below the minimum (5 USDC)"
+    },
+    {
+      "code": 6004,
+      "name": "MetadataTooLong",
+      "msg": "Metadata field exceeds Metaplex length limit (name<=32, symbol<=10, uri<=200)"
+    },
+    {
+      "code": 6005,
+      "name": "InvalidFeeSplit",
+      "msg": "Fee split bps invalid (sum > 10000 or component out of range)"
+    },
+    {
+      "code": 6006,
+      "name": "VaultBpsBelowFloor",
+      "msg": "vault_bps below the 5% (500) floor"
+    },
+    {
+      "code": 6007,
+      "name": "StakingBpsBelowFloor",
+      "msg": "staking_bps below the 5% (500) floor"
+    },
+    {
+      "code": 6008,
+      "name": "CreatorMismatch",
+      "msg": "Provided creator account does not match Config.creator"
+    },
+    {
+      "code": 6009,
+      "name": "MathOverflow",
+      "msg": "Math overflow"
+    },
+    {
+      "code": 6010,
+      "name": "PlatformPoolAlreadyInitialized",
+      "msg": "Platform pool already initialized"
+    },
+    {
+      "code": 6011,
+      "name": "UseInitializePlatformPool",
+      "msg": "This coin_mint is the current platform coin — use admin_set_platform_coin to swap"
+    },
+    {
+      "code": 6012,
+      "name": "OldConfigRequired",
+      "msg": "Old config required — current platform pool exists and must be passed for demotion"
+    },
+    {
+      "code": 6013,
+      "name": "OldConfigMismatch",
+      "msg": "Old config doesn't match the current platform pool"
+    },
+    {
+      "code": 6014,
+      "name": "AlreadyPlatformPool",
+      "msg": "This pool is already the platform pool"
+    },
+    {
+      "code": 6015,
+      "name": "NotPlatformPool",
+      "msg": "This pool is not the platform pool"
+    },
+    {
+      "code": 6016,
+      "name": "ConfigMismatch",
+      "msg": "Config account doesn't match coin_mint"
+    },
+    {
+      "code": 6017,
+      "name": "StakeBelowMinimum",
+      "msg": "Stake amount below minimum (1 scoin)"
+    },
+    {
+      "code": 6018,
+      "name": "NoStakersForRewards",
+      "msg": "No stakers — cannot inject staking rewards into an empty pool"
+    },
+    {
+      "code": 6019,
+      "name": "StillLocked",
+      "msg": "Stake position is still locked"
+    },
+    {
+      "code": 6020,
+      "name": "InsufficientTreasuryBalance",
+      "msg": "Treasury balance is below requested withdrawal (rent-exempt floor enforced)"
+    },
+    {
+      "code": 6021,
+      "name": "MaxPositionsReached",
+      "msg": "Max simultaneous stake positions per (user, coin) reached (limit 4)"
+    },
+    {
+      "code": 6022,
+      "name": "InvalidBoosterTier",
+      "msg": "Invalid booster tier (must be 0..6)"
+    },
+    {
+      "code": 6023,
+      "name": "BoosterNotExpired",
+      "msg": "Booster is not yet expired"
+    },
+    {
+      "code": 6024,
+      "name": "NoActiveBooster",
+      "msg": "No active booster to deactivate"
+    },
+    {
+      "code": 6025,
+      "name": "NoPositionsToBoost",
+      "msg": "User has no stake positions in this pool"
+    },
+    {
+      "code": 6026,
+      "name": "PositionMismatch",
+      "msg": "Position account doesn't match expected (owner/coin/program)"
+    },
+    {
+      "code": 6027,
+      "name": "PositionCountMismatch",
+      "msg": "remaining_accounts count doesn't match user's position_count"
+    },
+    {
+      "code": 6028,
+      "name": "InsufficientBuybackBalance",
+      "msg": "Buyback vault has insufficient SOL"
+    }
+  ]
+}
